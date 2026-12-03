@@ -1,2 +1,2 @@
-// Temporary switch: set to false to restore the normal login and session checks.
-export const TEMPORARY_AUTH_BYPASS = true;
+// Set to true only when temporarily testing the app without sign-in.
+export const TEMPORARY_AUTH_BYPASS = false;
