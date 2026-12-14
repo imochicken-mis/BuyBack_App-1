@@ -136,6 +136,22 @@ export default function KpiPage() {
     [catchingReports, selectedMonth],
   );
 
+  // Save the month's calculated KPIs to the KPI results sheet once the page has its data
+  // (again whenever a standard or Active/Inactive status changes).
+  const savedKpiKey = useRef("");
+  const standardsSignature = JSON.stringify(standards);
+  useEffect(() => {
+    if (!monthlyResults || !selectedMonth || isLoading) return;
+    const saveKey = `${selectedMonth}|${standardsSignature}`;
+    if (savedKpiKey.current === saveKey) return;
+    savedKpiKey.current = saveKey;
+    fetch("/api/reports/kpi/results", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ month: selectedMonth }),
+    }).then((response) => { if (!response.ok) savedKpiKey.current = ""; }).catch(() => { savedKpiKey.current = ""; });
+  }, [monthlyResults, selectedMonth, standardsSignature, isLoading]);
+
   const selectedRow = useMemo(() => rows.find((row) => row.month === selectedMonth), [rows, selectedMonth]);
   const editingMetricDetails = metrics.find((metric) => metric.key === editingMetric);
 

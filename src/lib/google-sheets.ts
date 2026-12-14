@@ -48,7 +48,7 @@ export type KpiStandardValue = { standard: number | null; active?: boolean };
 export type KpiStandards = Record<KpiStandardKey, KpiStandardValue>;
 export type KpiBatchPassSummary = { passed: number; failed: number; total: number };
 export type KpiBatchPassSummaries = Record<KpiStandardKey, KpiBatchPassSummary>;
-type SheetsAction = "list" | "create" | "update" | "breakdownList" | "kpiSummaryList" | "kpiStandardsGet" | "kpiStandardSave" | "kpiStatusSave" | "kpiBatchPassSummaryList" | "kpiDashboard" | "catchingVerifyList" | "catchingVerifySave" | "verifiedList";
+type SheetsAction = "list" | "create" | "update" | "breakdownList" | "kpiSummaryList" | "kpiStandardsGet" | "kpiStandardSave" | "kpiStatusSave" | "kpiResultsSave" | "kpiBatchPassSummaryList" | "kpiDashboard" | "catchingVerifyList" | "catchingVerifySave" | "verifiedList";
 type SheetsResponseWithBreakdown = SheetsResponse & {
   breakdownRows?: CatchingBreakdownRow[];
   verifyRows?: CatchingVerifyRow[];
@@ -210,7 +210,7 @@ async function requestSheetsOnce(action: SheetsAction, batch: object | undefined
 }
 
 async function requestSheets(action: SheetsAction, batch?: object, details?: object): Promise<SheetsResponseWithBreakdown> {
-  const isRead = action !== "create" && action !== "update" && action !== "kpiStandardSave" && action !== "kpiStatusSave" && action !== "catchingVerifySave";
+  const isRead = action !== "create" && action !== "update" && action !== "kpiStandardSave" && action !== "kpiStatusSave" && action !== "kpiResultsSave" && action !== "catchingVerifySave";
   // Never retry writes: a retried create/update could be applied twice.
   const attempts = isRead ? READ_ATTEMPTS : 1;
   const timeoutMs = isRead ? READ_TIMEOUT_MS : WRITE_TIMEOUT_MS;
@@ -288,6 +288,11 @@ export async function getSheetKpiStandards(): Promise<KpiStandards> {
       pefPassRate: { standard: null, active: true },
     };
   });
+}
+
+// Upserts the monthly KPI results (one row per department + month + KPI) into the KPI results sheet.
+export async function saveSheetKpiResults(rows: object[]): Promise<void> {
+  await requestSheets("kpiResultsSave", undefined, { rows });
 }
 
 export async function saveSheetKpiStatus(metricKey: KpiStandardKey, active: boolean): Promise<KpiStandards> {

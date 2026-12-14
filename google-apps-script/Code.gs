@@ -132,6 +132,12 @@ function doPost(event) {
       });
     }
 
+    if (body.action === 'kpiResultsSave') {
+      lock.waitLock(30000);
+      saveKpiResults(spreadsheet, body.rows);
+      return json({ ok: true });
+    }
+
     if (body.action === 'kpiStatusSave') {
       lock.waitLock(10000);
       const standards = saveKpiStatus(spreadsheet, body.metricKey, body.active);
@@ -524,6 +530,47 @@ function saveKpiStandard(spreadsheet, metricKey, standard) {
     sheet.getRange(existingIndex + 2, 4).setValue(updatedAt);
   }
   return readKpiStandards(sheet);
+}
+
+// Monthly KPI results go to the 'KPI-Results' tab of the spreadsheet named by the optional
+// KPI_RESULTS_SPREADSHEET_ID script property (a shared, all-department sheet); without it the
+// tab is created in the main database spreadsheet. One row per department + month + KPI.
+const KPI_RESULTS_SHEET_NAME = 'KPI-Results';
+const KPI_RESULTS_HEADERS = ['Department Name', 'Month', 'KPI No', 'KPI Name', 'Value', 'Standard', 'Status', 'Days (data)', 'Computed At'];
+
+function saveKpiResults(spreadsheet, rows) {
+  if (!Array.isArray(rows) || !rows.length) throw new Error('No KPI results to save.');
+  const targetId = PropertiesService.getScriptProperties().getProperty('KPI_RESULTS_SPREADSHEET_ID');
+  const target = targetId ? SpreadsheetApp.openById(targetId) : spreadsheet;
+  let sheet = target.getSheetByName(KPI_RESULTS_SHEET_NAME);
+  if (!sheet) sheet = target.insertSheet(KPI_RESULTS_SHEET_NAME);
+  if (sheet.getLastRow() < 1) {
+    sheet.getRange(1, 1, 1, KPI_RESULTS_HEADERS.length).setValues([KPI_RESULTS_HEADERS])
+      .setBackground('#002060').setFontColor('#ffffff').setFontWeight('bold').setHorizontalAlignment('center');
+    sheet.setFrozenRows(1);
+  }
+  // Month and Standard are text ("December 2026", "≥ 95%"); keep Sheets from turning them into dates.
+  sheet.getRange('B:B').setNumberFormat('@');
+  sheet.getRange('F:F').setNumberFormat('@');
+  const lastRow = sheet.getLastRow();
+  const keys = lastRow < 2 ? [] : sheet.getRange(2, 1, lastRow - 1, 3).getDisplayValues()
+    .map(function (r) { return [r[0], r[1], r[2]].join('|'); });
+  const computedAt = new Date();
+  rows.forEach(function (row) {
+    const values = [
+      String(row.department || ''), String(row.month || ''), String(row.kpiNo || ''), String(row.kpiName || ''),
+      row.value === null || row.value === undefined || row.value === '' ? '' : Number(row.value),
+      String(row.standard || ''), row.status === 'Inactive' ? 'Inactive' : 'Active',
+      '', computedAt, // Days (data) is intentionally left empty
+    ];
+    const index = keys.indexOf([values[0], values[1], values[2]].join('|'));
+    let rowNumber;
+    if (index < 0) { rowNumber = sheet.getLastRow() + 1; keys.push([values[0], values[1], values[2]].join('|')); }
+    else rowNumber = index + 2;
+    sheet.getRange(rowNumber, 1, 1, values.length).setValues([values]);
+    sheet.getRange(rowNumber, 5).setNumberFormat('0.00##');
+    sheet.getRange(rowNumber, 9).setNumberFormat('dd/MM/yyyy HH:mm:ss');
+  });
 }
 
 function saveKpiStatus(spreadsheet, metricKey, active) {

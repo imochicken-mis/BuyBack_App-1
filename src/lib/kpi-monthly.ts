@@ -1,5 +1,5 @@
 import type { BatchRecord } from "@/app/batch-store";
-import type { CatchingBreakdownRow, KpiStandardKey } from "@/lib/google-sheets";
+import type { CatchingBreakdownRow, KpiStandardKey, KpiStandards } from "@/lib/google-sheets";
 
 // Monthly KPI results, calculated exactly like the four breakdown pages so the
 // KPI card and its breakdown always show the same number.
@@ -75,4 +75,56 @@ export function computeMonthlyKpiResults(reports: CatchingReport[], month: strin
     mortalityRate: mortalityInput > 0 ? mortality / mortalityInput * 100 : null,
     pefPassRate: pefValue !== null && Number.isFinite(pefValue) ? pefValue : null,
   };
+}
+
+// ---- Rows saved to the shared KPI results sheet -------------------------------------------
+
+export const KPI_DEPARTMENT_NAME = "Extension";
+
+const KPI_DEFINITIONS: { key: KpiStandardKey; no: string; name: string; digits: number; unit: string; direction: "lower" | "higher" }[] = [
+  { key: "fcr", no: "KPI 01", name: "Feed Conversion Ratio", digits: 3, unit: "", direction: "lower" },
+  { key: "averageWeight", no: "KPI 02", name: "Average Weight", digits: 2, unit: " kg", direction: "higher" },
+  { key: "mortalityRate", no: "KPI 03", name: "Mortality Rate", digits: 2, unit: "%", direction: "lower" },
+  { key: "pefPassRate", no: "KPI 04", name: "Production Efficiency Factor", digits: 2, unit: "", direction: "higher" },
+];
+
+export type KpiResultRow = {
+  department: string;
+  monthKey: string;
+  month: string;
+  kpiNo: string;
+  kpiName: string;
+  value: number | null;
+  standard: string;
+  status: "Active" | "Inactive";
+};
+
+export function kpiMonthLabel(month: string) {
+  const [year, monthNumber] = month.split("-").map(Number);
+  return new Intl.DateTimeFormat("en", { month: "long", year: "numeric", timeZone: "UTC" })
+    .format(new Date(Date.UTC(year, monthNumber - 1, 1)));
+}
+
+export function buildKpiResultRows(reports: CatchingReport[], month: string, standards: KpiStandards): KpiResultRow[] {
+  const results = computeMonthlyKpiResults(reports, month);
+  return KPI_DEFINITIONS.map((definition) => {
+    const raw = standards[definition.key]?.standard ?? null;
+    // Percent-formatted standards are stored as fractions (0.04 means 4%).
+    const standard = raw !== null && definition.key === "mortalityRate" && raw <= 1 ? raw * 100 : raw;
+    const standardText = standard === null ? "" : `${definition.direction === "lower" ? "≤" : "≥"} ${standard.toLocaleString("en", {
+      minimumFractionDigits: definition.key === "mortalityRate" ? definition.digits : 0,
+      maximumFractionDigits: definition.digits,
+    })}${definition.unit}`;
+    const value = results[definition.key];
+    return {
+      department: KPI_DEPARTMENT_NAME,
+      monthKey: month,
+      month: kpiMonthLabel(month),
+      kpiNo: definition.no,
+      kpiName: definition.name,
+      value: value === null ? null : Math.round(value * 10000) / 10000,
+      standard: standardText,
+      status: standards[definition.key]?.active === false ? "Inactive" : "Active",
+    };
+  });
 }

@@ -1,36 +1,117 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# BuyBack Operations Portal
 
-## Getting Started
+A web portal for the Extension Department to register poultry batches, record catching results, verify records, and review operational reports and monthly KPIs.
 
-First, run the development server:
+## Features
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+- Batch registration and catching data entry
+- Catching record verification
+- Batch reports and breakdowns
+- KPI dashboard with monthly summaries and metric breakdowns
+- PostgreSQL or Google Sheets as the data store
+- Username and password sign-in with configurable report-only access
+
+## Tech stack
+
+- Next.js 16 App Router and React 19
+- TypeScript
+- PostgreSQL (`pg`) or Google Apps Script connected to Google Sheets
+- Tailwind CSS 4 and Turbopack
+
+## Requirements
+
+- Node.js 20.9 or newer
+- npm
+- Access to a configured PostgreSQL database or Google Sheets Apps Script deployment
+
+## Run locally
+
+1. Clone the repository and install dependencies:
+
+   ```bash
+   npm ci
+   ```
+
+2. Create `.env.local` in the project root. Add the required data store settings and login settings shown below.
+
+3. Start the development server:
+
+   ```bash
+   npm run dev
+   ```
+
+4. Open [http://localhost:3000](http://localhost:3000).
+
+The root route opens the login page. After signing in, the app opens the operations portal. You can also visit `/kpi` directly after signing in.
+
+## Environment variables
+
+`.env*` files are ignored by Git. Keep real passwords, API keys, and database credentials out of commits.
+
+### Authentication
+
+Configure up to three accounts. Leave an unused account's username and password blank.
+
+```env
+APP_USER_1=
+APP_PASSWORD_1=
+APP_USER_2=
+APP_PASSWORD_2=
+APP_USER_3=
+APP_PASSWORD_3=
+SESSION_SECRET=
+APP_REPORT_ONLY_USERS=Sanjeewa
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+`SESSION_SECRET` must be at least 32 characters. `APP_REPORT_ONLY_USERS` is a comma-separated list of accounts that can view Reports and KPI but cannot enter or verify data; it defaults to `Sanjeewa` when omitted.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+### Choose a data store
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Set `DATA_STORE=google_sheets` to use the Google Sheets integration. Any other value uses PostgreSQL.
 
-## Learn More
+#### Google Sheets
 
-To learn more about Next.js, take a look at the following resources:
+```env
+DATA_STORE=google_sheets
+GOOGLE_APPS_SCRIPT_URL=https://script.google.com/macros/s/YOUR_DEPLOYMENT_ID/exec
+GOOGLE_SHEETS_API_KEY=your-long-random-api-key
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Follow the [Google Sheets setup guide](GOOGLE_SHEETS_SETUP_SI.md) to create the sheet, deploy the Apps Script, and configure the matching API key.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+#### PostgreSQL
 
-## Deploy on Vercel
+```env
+DATA_STORE=postgres
+PGHOST=localhost
+PGPORT=5432
+PGDATABASE=buyback
+PGUSER=your_database_user
+PGPASSWORD=your_database_password
+```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Provide a PostgreSQL database with the schema expected by the app. Database migration files are in [`database/migrations`](database/migrations).
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Main routes
+
+| Route | Purpose |
+| --- | --- |
+| `/login` | Sign in |
+| `/entry` | Register batches |
+| `/catching` | Enter catching results |
+| `/verify-catching` | Review and verify catching records |
+| `/reports` | Browse reports |
+| `/kpi` | Monthly KPI dashboard |
+
+## Useful commands
+
+```bash
+npm run dev    # Start the development server
+npm run lint   # Run ESLint
+npm run build  # Create a production build
+npm run start  # Start the production server
+```
+
+## Deployment
+
+Deploy as a Node.js Next.js application. Set the same environment variables in the hosting provider that you use locally, including the database or Google Sheets credentials and authentication settings. Do not commit `.env.local` or publish its secrets.
